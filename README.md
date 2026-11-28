@@ -44,7 +44,7 @@ Copy `terraform/terraform.tfvars.example` → `terraform/terraform.tfvars` now; 
 
 ### Agnes image access
 
-The published image `ghcr.io/keboola/agnes-the-ai-analyst` is private, and the VMs authenticate only to Google Artifact Registry. Set `image_repo` to an Artifact Registry repository that holds the Agnes image (ask Keboola for a mirror you may read, or mirror it into your own project). After the first apply creates the VM service account (`terraform output -raw vm_service_account`), grant it `roles/artifactregistry.reader` on that repository; until then the VMs cannot pull the image, so reboot them after the grant (the clean reboot in the Step 6 recovery) to retry.
+The published image `ghcr.io/keboola/agnes-the-ai-analyst` is private, and the VMs authenticate only to Google Artifact Registry. Set `image_repo` to an Artifact Registry repository that holds the Agnes image (ask Keboola for a mirror you may read, or mirror it into your own project). After the first apply creates the VM service account (`terraform output -raw vm_service_account`), grant it `roles/artifactregistry.reader` on that repository (the repository must hold every tag the VMs use: `stable` for prod and `dev` for the example dev VM; set `dev_instances = []` if you mirror only `stable`); until then the VMs cannot pull the image, so reboot them after the grant (the clean reboot in the Step 6 recovery) to retry.
 
 ### Keboola token (if data_source = keboola)
 

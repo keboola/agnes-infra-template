@@ -51,7 +51,7 @@ variable "image_repo" {
   description = "Agnes image repository the VMs pull, in Google Artifact Registry (<region>-docker.pkg.dev/<project>/<repo>/agnes). The published ghcr.io image is private, so a VM cannot pull it anonymously. Grant the vm_service_account output roles/artifactregistry.reader on that repository before the VMs boot."
   type        = string
   validation {
-    condition     = can(regex("^[a-z0-9-]+-docker\\.pkg\\.dev/[^/\\s]+/[^/\\s]+/[^\\s:@]+$", var.image_repo))
+    condition     = can(regex("^[a-z0-9]+(-[a-z0-9]+)*-docker\\.pkg\\.dev(/[a-z0-9]([a-z0-9._-]*[a-z0-9])?){3,}$", var.image_repo))
     error_message = "image_repo must be an Artifact Registry path such as europe-west1-docker.pkg.dev/<project>/<repo>/agnes (the VM authenticates only to *-docker.pkg.dev)."
   }
 }
