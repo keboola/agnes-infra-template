@@ -25,6 +25,10 @@ variable "customer_name" {
 variable "seed_admin_email" {
   description = "Email of the first admin user. The VM creates this admin at startup, without a password; it signs in with Google (see README Step 6)."
   type        = string
+  validation {
+    condition     = can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", trimspace(var.seed_admin_email)))
+    error_message = "seed_admin_email must be an email address: without a seeded admin the unauthenticated bootstrap endpoint stays open."
+  }
 }
 
 variable "data_source" {
@@ -64,6 +68,10 @@ variable "prod_instance" {
     error_message = "prod_instance.domain and domain_alias must each be one hostname such as agnes.example.com."
   }
   validation {
+    condition     = try(trimspace(var.prod_instance.domain_alias), "") == "" || lower(try(trimspace(var.prod_instance.domain_alias), "")) != lower(try(trimspace(var.prod_instance.domain), ""))
+    error_message = "prod_instance.domain_alias must differ from prod_instance.domain (case-insensitively)."
+  }
+  validation {
     condition     = try(var.prod_instance.tls_mode, null) != "caddy" || try(trimspace(var.prod_instance.domain), "") != ""
     error_message = "prod_instance.tls_mode = \"caddy\" needs a non-empty prod_instance.domain."
   }
@@ -96,6 +104,13 @@ variable "dev_instances" {
       ]
     ]))
     error_message = "Each dev_instances entry's domain and domain_alias must each be one hostname such as dev.example.com."
+  }
+  validation {
+    condition = alltrue([
+      for inst in var.dev_instances :
+      try(trimspace(inst.domain_alias), "") == "" || lower(try(trimspace(inst.domain_alias), "")) != lower(try(trimspace(inst.domain), ""))
+    ])
+    error_message = "A dev_instances entry's domain_alias must differ from its domain (case-insensitively)."
   }
   validation {
     condition = alltrue([

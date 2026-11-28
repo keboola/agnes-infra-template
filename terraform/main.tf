@@ -52,7 +52,7 @@ module "agnes" {
   region            = var.region
   zone              = var.zone
   customer_name     = var.customer_name
-  seed_admin_email  = var.seed_admin_email
+  seed_admin_email  = trimspace(var.seed_admin_email)
   data_source       = var.data_source
   keboola_stack_url = var.keboola_stack_url
   prod_instance     = local.prod_instance

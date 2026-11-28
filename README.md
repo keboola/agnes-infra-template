@@ -19,7 +19,7 @@ Then follow the steps below.
 - **`terraform`** ≥ 1.5
 - **GitHub account** (for private repo + Actions)
 - A **Google Workspace organization** behind the project (the first admin signs in with an Internal Google OAuth client), and `seed_admin_email` set to a user's primary email in it
-- The project's **`default` VPC network** with a subnet in the chosen region (the module attaches VMs and firewall rules to `default`)
+- The project's **auto-mode `default` VPC network** (with a subnet in the chosen region; the module sets no explicit subnetwork) (the module attaches VMs and firewall rules to `default`)
 - **Cloud Logging API** enabled (on by default in new projects; the VMs ship container logs to Cloud Logging)
 
 ## Step 1 — Bootstrap GCP
@@ -107,11 +107,13 @@ Output will show `prod_ip` and `prod_url` (`https://<domain>` with `tls_mode = "
 
 ## Step 6 — First admin sign-in
 
+The Internal consent screen admits every user of your Workspace. If only some of its email domains should get access, sign in and set `auth.allowed_domain` (below) right after DNS goes live, before announcing the URL; until then any Workspace user who finds it can sign in.
+
 Point the domain's DNS A-record at `terraform output -raw prod_ip` and wait until `<prod_url>/api/health` answers over HTTPS. Then open `<prod_url>/login` (`terraform output -raw prod_url`) and sign in with Google as `seed_admin_email`. Then, under `/admin/server-config`, set `auth.allowed_domain` to the email domains you own: without it, any Google account the OAuth client accepts can sign in and get an account.
 
-If the login page shows no Google button, either the VM read the OAuth secrets as empty at boot, or the instance's auth provider list leaves Google out (see [auth-google-oauth-customer-setup.md](https://github.com/keboola/agnes-the-ai-analyst/blob/main/docs/auth-google-oauth-customer-setup.md)). For empty secrets: make sure both secrets are listed in `runtime_secrets` and that apply has run since, and that the newest (`latest`) version of each is enabled and not empty; then reboot the VM cleanly (`gcloud compute ssh <prod_instance.name> --zone=<zone> --project=<project> --tunnel-through-iap --command="sudo systemctl reboot"`) so the startup script reads them again.
+If the login page shows no Google button, either the VM read the OAuth secrets as empty at boot, or the instance's auth provider list leaves Google out (see [auth-google-oauth-customer-setup.md](https://github.com/keboola/agnes-the-ai-analyst/blob/main/docs/auth-google-oauth-customer-setup.md)). For empty secrets: make sure both secrets are listed in `runtime_secrets` and that apply has run since, and that the newest (`latest`) version of each is enabled and not empty; then reboot the VM cleanly; this needs the IAP API (`gcloud services enable iap.googleapis.com`) and your own IAP tunnel and OS Login sudo access (`gcloud compute ssh <prod_instance.name> --zone=<zone> --project=<project> --tunnel-through-iap --command="sudo systemctl reboot"`) so the startup script reads them again.
 
-Dev VMs have the same passwordless admin and default to plain HTTP, so they cannot use Google sign-in as they are. To sign in on a dev VM, give it its own `domain` and `tls_mode = "caddy"`, an A-record, and add `https://<dev-domain>/auth/google/callback` to the OAuth client.
+Dev VMs have the same passwordless admin and default to plain HTTP, so they cannot use Google sign-in as they are. To sign in on a dev VM, give it its own `domain` and `tls_mode = "caddy"`, an A-record, and add `https://<dev-domain>/auth/google/callback` to the OAuth client; set `auth.allowed_domain` on that instance too.
 
 ## Finding your instance URLs and IPs
 
