@@ -4,6 +4,7 @@
 gcp_project_id    = "REPLACE"             # Your GCP project ID
 customer_name     = "REPLACE"             # Short identifier (e.g. "acme"), used as a resource prefix
 seed_admin_email  = "admin@example.com"   # First admin; created at startup, signs in with Google (README Step 6)
+image_repo        = "REPLACE"             # Artifact Registry path of the Agnes image, e.g. europe-west1-docker.pkg.dev/<project>/<repo>/agnes (README Step 2)
 data_source       = "keboola"             # keboola | bigquery | csv
 keboola_stack_url = "https://connection.keboola.com/"
 

@@ -47,6 +47,15 @@ variable "keboola_stack_url" {
   default     = ""
 }
 
+variable "image_repo" {
+  description = "Agnes image repository the VMs pull, in Google Artifact Registry (<region>-docker.pkg.dev/<project>/<repo>/agnes). The published ghcr.io image is private, so a VM cannot pull it anonymously. Grant the vm_service_account output roles/artifactregistry.reader on that repository before the VMs boot."
+  type        = string
+  validation {
+    condition     = can(regex("^[a-z0-9-]+-docker\\.pkg\\.dev/[^/\\s]+/[^/\\s]+/[^\\s:@]+$", var.image_repo))
+    error_message = "image_repo must be an Artifact Registry path such as europe-west1-docker.pkg.dev/<project>/<repo>/agnes (the VM authenticates only to *-docker.pkg.dev)."
+  }
+}
+
 variable "runtime_secrets" {
   description = "Secret Manager secret names the VM may read. Null (default) = [\"keboola-storage-token\"] when data_source = \"keboola\", otherwise []. A set list replaces the default entirely, so a keboola deployment must keep keboola-storage-token in it (and so must a deployment moving away from keboola until every VM booted with the keboola startup script is replaced). Every listed secret must exist before apply."
   type        = list(string)

@@ -5,3 +5,6 @@ terraform.tfvars
 .terraform.lock.hcl
 crash.log
 *.auto.tfvars
+*.bin
+plan.json
+reservations.json

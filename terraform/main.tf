@@ -55,6 +55,7 @@ module "agnes" {
   seed_admin_email  = trimspace(var.seed_admin_email)
   data_source       = var.data_source
   keboola_stack_url = var.keboola_stack_url
+  image_repo        = var.image_repo
   prod_instance     = local.prod_instance
   dev_instances     = local.dev_instances
   runtime_secrets   = local.runtime_secrets
@@ -93,6 +94,11 @@ output "instance_ips" {
 output "backup_policy_id" {
   description = "Daily snapshot policy attached to the data disks"
   value       = module.agnes.backup_policy_id
+}
+
+output "vm_service_account" {
+  description = "Service account the VMs run as; grant it roles/artifactregistry.reader on the image_repo repository"
+  value       = module.agnes.vm_service_account
 }
 
 output "jwt_secret_name" {

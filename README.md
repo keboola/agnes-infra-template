@@ -42,6 +42,10 @@ This creates:
 
 Copy `terraform/terraform.tfvars.example` → `terraform/terraform.tfvars` now; the settings below go into it.
 
+### Agnes image access
+
+The published image `ghcr.io/keboola/agnes-the-ai-analyst` is private, and the VMs authenticate only to Google Artifact Registry. Set `image_repo` to an Artifact Registry repository that holds the Agnes image (ask Keboola for a mirror you may read, or mirror it into your own project). After the first apply creates the VM service account (`terraform output -raw vm_service_account`), grant it `roles/artifactregistry.reader` on that repository; until then the VMs cannot pull the image, so reboot them after the grant (the clean reboot in the Step 6 recovery) to retry.
+
 ### Keboola token (if data_source = keboola)
 
 ```bash
@@ -110,7 +114,7 @@ terraform plan
 terraform apply
 ```
 
-Run the first apply locally: the Actions smoke test probes `prod_url`, which answers only after the DNS A-record of Step 6 exists. Later applies can go through GitHub Actions (after step 4).
+Run applies locally. The Actions workflows have no `terraform.tfvars` (it is gitignored) and no `TF_VAR_*` inputs, so they can only apply once your deployment repo gives them one; their smoke test also needs the DNS A-record of Step 6.
 
 Output will show `prod_ip` and `prod_url` (`https://<domain>` with `tls_mode = "caddy"`, `http://<prod_ip>:8000` otherwise; a `domain` requires `"caddy"`).
 
