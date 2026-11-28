@@ -76,6 +76,10 @@ variable "prod_instance" {
     error_message = "prod_instance.domain_alias needs a prod_instance.domain and must differ from it (case-insensitively)."
   }
   validation {
+    condition     = alltrue([for env_name in values(try(var.prod_instance.runtime_secret_env, {})) : !startswith(upper(env_name), "SEED_ADMIN_")])
+    error_message = "prod_instance.runtime_secret_env must not set SEED_ADMIN_* variables: they would override the validated seed_admin_email."
+  }
+  validation {
     condition     = try(var.prod_instance.tls_mode, null) != "caddy" || try(trimspace(var.prod_instance.domain), "") != ""
     error_message = "prod_instance.tls_mode = \"caddy\" needs a non-empty prod_instance.domain."
   }
@@ -115,6 +119,14 @@ variable "dev_instances" {
       try(trimspace(inst.domain_alias), "") == "" || (try(trimspace(inst.domain), "") != "" && lower(try(trimspace(inst.domain_alias), "")) != lower(try(trimspace(inst.domain), "")))
     ])
     error_message = "A dev_instances entry's domain_alias needs a domain and must differ from it (case-insensitively)."
+  }
+  validation {
+    condition = alltrue(flatten([
+      for inst in var.dev_instances : [
+        for env_name in values(try(inst.runtime_secret_env, {})) : !startswith(upper(env_name), "SEED_ADMIN_")
+      ]
+    ]))
+    error_message = "A dev_instances entry's runtime_secret_env must not set SEED_ADMIN_* variables: they would override the validated seed_admin_email."
   }
   validation {
     condition = alltrue([

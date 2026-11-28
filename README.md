@@ -59,10 +59,13 @@ The VM creates the admin `seed_admin_email` at startup without a password, and `
 gcloud secrets create google-oauth-client-id --replication-policy=automatic --project=<YOUR_GCP_PROJECT_ID>
 gcloud secrets create google-oauth-client-secret --replication-policy=automatic --project=<YOUR_GCP_PROJECT_ID>
 # pipe each value from your secret store so it never shows in the terminal or shell history, e.g. with 1Password;
-# pipefail makes a failed read fail the command instead of adding an empty version (rerun the line to retry)
-set -o pipefail
-op read "op://<vault>/<item>/client_id" | gcloud secrets versions add google-oauth-client-id --data-file=- --project=<YOUR_GCP_PROJECT_ID>
-op read "op://<vault>/<item>/client_secret" | gcloud secrets versions add google-oauth-client-secret --data-file=- --project=<YOUR_GCP_PROJECT_ID>
+# the subshell stops at the first failed read or upload; rerun it until it prints "both added"
+(
+  set -euo pipefail
+  op read "op://<vault>/<item>/client_id" | gcloud secrets versions add google-oauth-client-id --data-file=- --project=<YOUR_GCP_PROJECT_ID>
+  op read "op://<vault>/<item>/client_secret" | gcloud secrets versions add google-oauth-client-secret --data-file=- --project=<YOUR_GCP_PROJECT_ID>
+  echo "both added"
+)
 ```
 
 ```hcl
@@ -82,7 +85,7 @@ Edit `terraform/main.tf`:
 
 Copy `terraform/terraform.tfvars.example` → `terraform/terraform.tfvars`, fill in values.
 
-`prod_instance` and each `dev_instances` entry are passed to the module unchanged (except that a prod `tls_mode` left out or null becomes `"none"`, `domain` and `domain_alias` are trimmed on every VM, and a domain requires `tls_mode = "caddy"`), so every field of the module's `prod_instance` / `dev_instances` object is available (sizing, `deletion_protection`, `capacity_reservation` (turning it off needs `-replace` of the VM in the same apply, run locally: the Actions apply-dev job forwards only `*agnes-dev*` replace targets; read the field's notes in the module first), `data_apps_enabled`, `chat_provider`, `llm_vertex`, branding, ...). The module types and validates them; see `variables.tf` of the module at the ref pinned in `terraform/main.tf` (for `infra-v1.53.0`: [`variables.tf`](https://github.com/keboola/agnes-the-ai-analyst/blob/infra-v1.53.0/infra/modules/customer-instance/variables.tf)). A field the pinned module does not know is dropped without an error, so check the spelling. `dispatcher_enabled` and `otel_collector_enabled` also need module-wide inputs (`dispatcher_*`, `otel_collector`) added to the module call in `terraform/main.tf`. All VMs share one service account, so a secret granted for one VM is readable from every VM of the deployment.
+`prod_instance` and each `dev_instances` entry are passed to the module unchanged (except that a prod `tls_mode` left out or null becomes `"none"`, `domain` and `domain_alias` are trimmed on every VM, and a domain requires `tls_mode = "caddy"`), so every field of the module's `prod_instance` / `dev_instances` object is available (sizing, `deletion_protection`, `capacity_reservation` (set it when the VM is first created; turning it on or off on a running VM replaces the VM, so follow the capacity-guard procedure in [DEPLOYMENT.md](https://github.com/keboola/agnes-the-ai-analyst/blob/main/docs/DEPLOYMENT.md) and run that apply locally, since the Actions apply-dev job forwards only `*agnes-dev*` replace targets), `data_apps_enabled`, `chat_provider`, `llm_vertex`, branding, ...). The module types and validates them; see `variables.tf` of the module at the ref pinned in `terraform/main.tf` (for `infra-v1.53.0`: [`variables.tf`](https://github.com/keboola/agnes-the-ai-analyst/blob/infra-v1.53.0/infra/modules/customer-instance/variables.tf)). A field the pinned module does not know is dropped without an error, so check the spelling. `dispatcher_enabled` and `otel_collector_enabled` also need module-wide inputs (`dispatcher_*`, `otel_collector`) added to the module call in `terraform/main.tf`. All VMs share one service account, so a secret granted for one VM is readable from every VM of the deployment.
 
 ## Step 4 — Configure GitHub environments
 
