@@ -70,6 +70,12 @@ output "prod_url" {
     condition     = var.data_source != "keboola" || contains(local.runtime_secrets, "keboola-storage-token")
     error_message = "data_source = \"keboola\" needs keboola-storage-token in runtime_secrets: the VM reads it at every boot."
   }
+  precondition {
+    condition = length(setintersection(toset(local.runtime_secrets), toset([
+      for suffix in ["jwt-secret", "session-secret", "postgres-password"] : "agnes-${var.customer_name}-${suffix}"
+    ]))) == 0
+    error_message = "runtime_secrets must not list the module-managed agnes-<customer>-jwt-secret, -session-secret or -postgres-password; the module grants them itself."
+  }
   description = "Base URL of the prod instance as Terraform derives it: https://<domain> when prod_instance.domain is set, http://<prod_ip>:8000 otherwise"
   value       = local.prod_url
 }
