@@ -3,7 +3,7 @@
 
 gcp_project_id    = "REPLACE"             # Your GCP project ID
 customer_name     = "REPLACE"             # Short identifier (e.g. "acme"), used as a resource prefix
-seed_admin_email  = "admin@example.com"   # First admin; bootstrap endpoint activates this account
+seed_admin_email  = "admin@example.com"   # First admin; created at startup, signs in with Google (README Step 6)
 data_source       = "keboola"             # keboola | bigquery | csv
 keboola_stack_url = "https://connection.keboola.com/"
 

@@ -23,7 +23,7 @@ variable "customer_name" {
 }
 
 variable "seed_admin_email" {
-  description = "Email of the first admin user (will be created on first login bootstrap)"
+  description = "Email of the first admin user. The VM creates this admin at startup, without a password; it signs in with Google (see README Step 6)."
   type        = string
 }
 
@@ -62,19 +62,13 @@ variable "dev_instances" {
   description = "List of dev VMs, passed to the module unchanged. Empty list = no dev VMs. Each entry accepts every field of the module's dev_instances object; fields left out take the module's defaults."
   type        = any
   default     = []
-}
-
-variable "enable_seed_password" {
-  description = "Give the seed admin the password in seed_admin_password at first boot, so they can sign in without Google OAuth. The password is stored in Terraform state."
-  type        = bool
-  default     = false
-}
-
-variable "seed_admin_password" {
-  description = "Password for seed_admin_email, used only when enable_seed_password = true. Supply it via TF_VAR_seed_admin_password, never in a committed file."
-  type        = string
-  default     = ""
-  sensitive   = true
+  validation {
+    condition = alltrue([
+      for inst in var.dev_instances :
+      try(inst.tls_mode, null) != "caddy" || try(trimspace(inst.domain), "") != ""
+    ])
+    error_message = "A dev_instances entry with tls_mode = \"caddy\" needs a non-empty domain."
+  }
 }
 
 variable "alert_webhook_url" {

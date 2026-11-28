@@ -15,10 +15,11 @@ terraform {
 }
 
 locals {
+  prod_domain = try(trimspace(var.prod_instance.domain), "")
   prod_instance = merge(var.prod_instance, {
     tls_mode = coalesce(try(var.prod_instance.tls_mode, null), "none")
+    domain   = local.prod_domain
   })
-  prod_domain = try(trimspace(local.prod_instance.domain), "")
   prod_url = (
     local.prod_domain != ""
     ? "https://${local.prod_domain}"
@@ -49,9 +50,6 @@ module "agnes" {
   dev_instances     = var.dev_instances
   runtime_secrets   = local.runtime_secrets
 
-  enable_seed_password = var.enable_seed_password
-  seed_admin_password  = var.seed_admin_password
-
   # Watchdog + DB-backup alerting (module >= infra-v1.14.0). Empty = the
   # watchdog still runs, alerts stay in journald + /var/log/agnes-watchdog.log
   # on the VM. Set to a Slack / Google Chat incoming-webhook URL to get paged.
@@ -64,7 +62,7 @@ output "prod_ip" {
 }
 
 output "prod_url" {
-  description = "Base URL of the prod instance: https://<domain> with Caddy, http://<prod_ip>:8000 otherwise"
+  description = "Base URL of the prod instance as Terraform derives it: https://<domain> when prod_instance.domain is set, http://<prod_ip>:8000 otherwise"
   value       = local.prod_url
 }
 

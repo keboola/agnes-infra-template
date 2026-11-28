@@ -44,6 +44,23 @@ echo -n "<YOUR_KEBOOLA_STORAGE_TOKEN>" | gcloud secrets create keboola-storage-t
     --data-file=- --replication-policy=automatic --project=<YOUR_GCP_PROJECT_ID>
 ```
 
+### Google sign-in for the first admin
+
+The VM creates the admin `seed_admin_email` at startup without a password, and `POST /auth/bootstrap` is locked once that admin exists, so the first admin signs in with Google. Set it up before the first apply, so the first boot already has the client:
+
+1. Plan for HTTPS: `prod_instance.domain` set, with `tls_mode = "caddy"` and a DNS A-record pointing the domain at the prod static IP (or corporate certificates on the VM). Google does not accept a plain-HTTP redirect to a public IP.
+2. In the Google Cloud console create an OAuth consent screen with user type **Internal** (only your Google Workspace organization can sign in), and an OAuth client of type *Web application* with the redirect URI `https://<domain>/auth/google/callback`.
+3. Store the client in Secret Manager and let the VM read it:
+
+```bash
+printf '%s' "<CLIENT_ID>" | gcloud secrets create google-oauth-client-id --data-file=- --replication-policy=automatic --project=<YOUR_GCP_PROJECT_ID>
+printf '%s' "<CLIENT_SECRET>" | gcloud secrets create google-oauth-client-secret --data-file=- --replication-policy=automatic --project=<YOUR_GCP_PROJECT_ID>
+```
+
+```hcl
+runtime_secrets = ["keboola-storage-token", "google-oauth-client-id", "google-oauth-client-secret"]  # drop the token when data_source != "keboola"
+```
+
 ## Step 3 — Configure this repo
 
 ```bash
@@ -86,16 +103,7 @@ Output will show `prod_ip` and `prod_url` (`https://<domain>` when `prod_instanc
 
 ## Step 6 — First admin sign-in
 
-The VM creates the admin `seed_admin_email` at first boot. It has no password, and `POST /auth/bootstrap` stays locked because an admin already exists. Sign in as that admin one of two ways:
-
-- **Google sign-in** (needs HTTPS, so `tls_mode = "caddy"` and a `domain` whose A-record points at `prod_ip`): create the OAuth client secrets `google-oauth-client-id` and `google-oauth-client-secret` in Secret Manager before the first apply and add both to `runtime_secrets` (with `keboola-storage-token` for a Keboola deployment) so the VM may read them, then open `<prod_url>/login` and sign in with Google as `seed_admin_email`.
-- **Password**: set `enable_seed_password = true` and pass the password as `TF_VAR_seed_admin_password` (it is stored in Terraform state). Without a domain the instance speaks plain HTTP, so do not send the password across the internet; reach it through an IAP tunnel instead:
-
-```bash
-gcloud compute ssh agnes-prod --zone=<zone> --project=<project> --tunnel-through-iap -- -L 8000:localhost:8000
-```
-
-Then open `http://localhost:8000/login`.
+Open `<prod_url>/login` (`terraform output -raw prod_url`) and sign in with Google as `seed_admin_email`. Then, under `/admin/server-config`, set `auth.allowed_domain` to the email domains you own: without it, any Google account the OAuth client accepts can sign in and get an account.
 
 ## Finding your instance URLs and IPs
 
