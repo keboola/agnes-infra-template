@@ -39,13 +39,18 @@ variable "keboola_stack_url" {
   default     = ""
 }
 
+variable "runtime_secrets" {
+  description = "Secret Manager secret names the VM may read. Null (default) = [\"keboola-storage-token\"] when data_source = \"keboola\", otherwise []. Every listed secret must exist before apply."
+  type        = list(string)
+  default     = null
+}
+
 variable "prod_instance" {
-  description = "Prod VM configuration, passed to the module unchanged. Every field of the module's prod_instance object is accepted and typed by the module (see infra/modules/customer-instance/variables.tf at the pinned ref); fields left out take the module's defaults."
+  description = "Prod VM configuration, passed to the module unchanged except that a missing tls_mode becomes \"none\" (the module's own default is \"caddy\", which needs a domain). Every field of the module's prod_instance object is accepted and typed by the module (see infra/modules/customer-instance/variables.tf at the pinned ref); fields left out take the module's defaults."
   type        = any
   default = {
     name      = "agnes-prod"
     image_tag = "stable"
-    tls_mode  = "none"
   }
 }
 

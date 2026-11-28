@@ -18,6 +18,8 @@ Then follow the steps below.
 - **`gcloud` CLI** authenticated as Owner of that project
 - **`terraform`** ≥ 1.5
 - **GitHub account** (for private repo + Actions)
+- The project's **`default` VPC network** with a subnet in the chosen region (the module attaches VMs and firewall rules to `default`)
+- **Cloud Logging API** enabled (on by default in new projects; the VMs ship container logs to Cloud Logging)
 
 ## Step 1 — Bootstrap GCP
 
@@ -55,7 +57,7 @@ Edit `terraform/main.tf`:
 
 Copy `terraform/terraform.tfvars.example` → `terraform/terraform.tfvars`, fill in values.
 
-`prod_instance` and each `dev_instances` entry are passed to the module unchanged, so every field of the module's `prod_instance` / `dev_instances` object is available (sizing, `deletion_protection`, `capacity_reservation`, `data_apps_enabled`, `chat_provider`, `llm_vertex`, branding, ...). The module types and validates them; see [`variables.tf`](https://github.com/keboola/agnes-the-ai-analyst/blob/main/infra/modules/customer-instance/variables.tf) at the ref pinned in `terraform/main.tf`.
+`prod_instance` and each `dev_instances` entry are passed to the module unchanged, so every field of the module's `prod_instance` / `dev_instances` object is available (sizing, `deletion_protection`, `capacity_reservation`, `data_apps_enabled`, `chat_provider`, `llm_vertex`, branding, ...). The module types and validates them; see `variables.tf` of the module at the ref pinned in `terraform/main.tf` (for `infra-v1.53.0`: [`variables.tf`](https://github.com/keboola/agnes-the-ai-analyst/blob/infra-v1.53.0/infra/modules/customer-instance/variables.tf)). A field the pinned module does not know is dropped without an error, so check the spelling. `dispatcher_enabled` and `otel_collector_enabled` also need module-wide inputs (`dispatcher_*`, `otel_collector`) added to the module call in `terraform/main.tf`. All VMs share one service account, so a secret granted for one VM is readable from every VM of the deployment.
 
 ## Step 4 — Configure GitHub environments
 
@@ -80,18 +82,18 @@ terraform apply
 
 Or push the tfvars to main and let GitHub Actions do it (after step 4).
 
-Output will show `prod_ip`.
+Output will show `prod_ip` and `prod_url` (`https://<domain>` with `tls_mode = "caddy"`, `http://<prod_ip>:8000` otherwise).
 
 ## Step 6 — Bootstrap admin user
 
 ```bash
-PROD_IP=$(terraform output -raw prod_ip)
-curl -X POST http://$PROD_IP:8000/auth/bootstrap \
+PROD_URL=$(terraform output -raw prod_url)
+curl -X POST "$PROD_URL/auth/bootstrap" \
     -H "Content-Type: application/json" \
     -d '{"email": "you@example.com", "password": "YOUR_STRONG_PASSWORD"}'
 ```
 
-Then open `http://<prod_ip>:8000/login` and sign in.
+Then open `<prod_url>/login` and sign in.
 
 ## Finding your instance URLs and IPs
 

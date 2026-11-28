@@ -8,8 +8,9 @@ data_source       = "keboola"             # keboola | bigquery | csv
 keboola_stack_url = "https://connection.keboola.com/"
 
 # runtime_secrets (optional) — Secret Manager secrets the VM may read.
-# Default is ["keboola-storage-token"]. Set to [] if data_source != "keboola".
-# runtime_secrets = []
+# Default is ["keboola-storage-token"] when data_source = "keboola", [] otherwise.
+# Every listed secret must exist in Secret Manager before apply.
+# runtime_secrets = ["keboola-storage-token", "my-extra-secret"]
 
 # firewall_ssh_source_ranges (optional) — CIDR ranges allowed on port 22.
 # Default is GCP IAP tunnel range (use `gcloud compute ssh --tunnel-through-iap`).
@@ -29,12 +30,14 @@ prod_instance = {
   upgrade_mode = "auto"                   # auto (cron every 5 min) | pinned (manual)
   tls_mode     = "none"                   # none | caddy (requires domain)
   domain       = ""                       # required when tls_mode = "caddy"
-  # app_mem_limit       = "auto"          # container cap; "auto" sizes it from the machine's RAM, or set e.g. "10g"
-  # scheduler_mem_limit = "auto"
+  # app_mem_limit       = "auto"          # container cap; "auto" = RAM/8 clamped to 4-32 GiB (4g on e2-small), or set e.g. "10g"
+  # scheduler_mem_limit = "auto"          # "auto" = 2g
   # display_name        = "Acme Analytics" # name shown in the UI
   # deletion_protection = true            # refuse to delete the VM until set back to false
   # Any other field of the module's prod_instance object can be set here too;
   # see infra/modules/customer-instance/variables.tf at the ref pinned in main.tf.
+  # dispatcher_enabled and otel_collector_enabled also need module-wide inputs
+  # added to the module call in main.tf (the plan names them).
 }
 
 dev_instances = [

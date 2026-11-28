@@ -14,6 +14,20 @@ terraform {
   }
 }
 
+locals {
+  prod_instance = merge(var.prod_instance, {
+    tls_mode = coalesce(try(var.prod_instance.tls_mode, null), "none")
+  })
+  prod_url = (
+    local.prod_instance.tls_mode == "caddy" && try(local.prod_instance.domain, "") != ""
+    ? "https://${local.prod_instance.domain}"
+    : "http://${module.agnes.prod_ip}:8000"
+  )
+  runtime_secrets = var.runtime_secrets != null ? var.runtime_secrets : (
+    var.data_source == "keboola" ? ["keboola-storage-token"] : []
+  )
+}
+
 provider "google" {
   project = var.gcp_project_id
   region  = var.region
@@ -30,8 +44,9 @@ module "agnes" {
   seed_admin_email  = var.seed_admin_email
   data_source       = var.data_source
   keboola_stack_url = var.keboola_stack_url
-  prod_instance     = var.prod_instance
+  prod_instance     = local.prod_instance
   dev_instances     = var.dev_instances
+  runtime_secrets   = local.runtime_secrets
 
   # Watchdog + DB-backup alerting (module >= infra-v1.14.0). Empty = the
   # watchdog still runs, alerts stay in journald + /var/log/agnes-watchdog.log
@@ -42,6 +57,11 @@ module "agnes" {
 output "prod_ip" {
   description = "External IP of prod VM. UI at http://<ip>:8000"
   value       = module.agnes.prod_ip
+}
+
+output "prod_url" {
+  description = "Base URL of the prod instance: https://<domain> with Caddy, http://<prod_ip>:8000 otherwise"
+  value       = local.prod_url
 }
 
 output "instance_ips" {
