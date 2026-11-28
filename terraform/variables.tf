@@ -26,8 +26,12 @@ variable "seed_admin_email" {
   description = "Email of the first admin user. The VM creates this admin at startup, without a password; it signs in with Google (see README Step 6)."
   type        = string
   validation {
-    condition     = can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", trimspace(var.seed_admin_email)))
-    error_message = "seed_admin_email must be an email address: without a seeded admin the unauthenticated bootstrap endpoint stays open."
+    condition     = can(regex("^[A-Za-z0-9._%+-]+@([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}$", trimspace(var.seed_admin_email)))
+    error_message = "seed_admin_email must be a plain email address such as admin@example.com: without a seeded admin the unauthenticated bootstrap endpoint stays open."
+  }
+  validation {
+    condition     = lower(trimspace(var.seed_admin_email)) != "scheduler@system.local"
+    error_message = "seed_admin_email must be a human admin, not the reserved scheduler@system.local service identity."
   }
 }
 
