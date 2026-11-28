@@ -53,8 +53,12 @@ variable "prod_instance" {
     image_tag = "stable"
   }
   validation {
-    condition     = contains(["none", "caddy"], coalesce(try(var.prod_instance.tls_mode, null), "none"))
+    condition     = try(var.prod_instance.tls_mode, null) == null || contains(["none", "caddy"], try(var.prod_instance.tls_mode, ""))
     error_message = "prod_instance.tls_mode must be \"none\" or \"caddy\"."
+  }
+  validation {
+    condition     = try(trimspace(var.prod_instance.domain), "") == "" || can(regex("^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$", trimspace(var.prod_instance.domain)))
+    error_message = "prod_instance.domain must be a hostname such as agnes.example.com."
   }
   validation {
     condition     = try(var.prod_instance.tls_mode, null) != "caddy" || try(trimspace(var.prod_instance.domain), "") != ""
@@ -69,9 +73,16 @@ variable "dev_instances" {
   validation {
     condition = alltrue([
       for inst in var.dev_instances :
-      contains(["none", "caddy"], coalesce(try(inst.tls_mode, null), "none"))
+      try(inst.tls_mode, null) == null || contains(["none", "caddy"], try(inst.tls_mode, ""))
     ])
     error_message = "Each dev_instances entry's tls_mode must be \"none\" or \"caddy\"."
+  }
+  validation {
+    condition = alltrue([
+      for inst in var.dev_instances :
+      try(trimspace(inst.domain), "") == "" || can(regex("^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$", trimspace(inst.domain)))
+    ])
+    error_message = "Each dev_instances entry's domain must be a hostname such as dev.example.com."
   }
   validation {
     condition = alltrue([

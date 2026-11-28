@@ -17,7 +17,7 @@ terraform {
 locals {
   prod_domain = try(trimspace(var.prod_instance.domain), "")
   prod_instance = merge(var.prod_instance, {
-    tls_mode = coalesce(try(var.prod_instance.tls_mode, null), "none")
+    tls_mode = try(var.prod_instance.tls_mode, null) == null ? "none" : var.prod_instance.tls_mode
     domain   = try(var.prod_instance.domain, null) == null ? "" : try(trimspace(var.prod_instance.domain), var.prod_instance.domain)
   })
   dev_instances = [

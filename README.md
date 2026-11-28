@@ -49,7 +49,7 @@ echo -n "<YOUR_KEBOOLA_STORAGE_TOKEN>" | gcloud secrets create keboola-storage-t
 
 The VM creates the admin `seed_admin_email` at startup without a password, and `POST /auth/bootstrap` is locked once that admin exists, so the first admin signs in with Google. Set it up before the first apply, so the first boot already has the client:
 
-1. Plan for HTTPS: pick the hostname and set `prod_instance.domain` with `tls_mode = "caddy"` (or `tls_mode = "none"` plus corporate certificates on the VM). Google does not accept a plain-HTTP redirect to a public IP. The A-record comes after the first apply, once `prod_ip` exists (Step 5).
+1. Plan for HTTPS: pick the hostname and set `prod_instance.domain` with `tls_mode = "caddy"` (or `tls_mode = "none"` plus corporate certificates, provisioned as in [DEPLOYMENT.md § TLS](https://github.com/keboola/agnes-the-ai-analyst/blob/main/docs/DEPLOYMENT.md#tls-optional) before Step 6). Google does not accept a plain-HTTP redirect to a public IP. The A-record comes after the first apply, once `prod_ip` exists (Step 5).
 2. In the Google Cloud console create an OAuth consent screen with user type **Internal** (only your Google Workspace organization can sign in), and an OAuth client of type *Web application* with the redirect URI `https://<domain>/auth/google/callback`.
 3. Store the client in Secret Manager and let the VM read it:
 
@@ -254,7 +254,7 @@ The Mustache-style template Agnes renders into the one-page **install prompt** a
 - `GCP_SA_KEY` (GitHub secret) — SA JSON key with Terraform-scoped roles
 - `keboola-storage-token` (GCP Secret Manager, manual create) — only if `data_source = keboola`
 - `google-oauth-client-id`, `google-oauth-client-secret` (GCP Secret Manager, manual create, listed in `runtime_secrets`) — Google sign-in, needed for the first admin
-- `agnes-<customer>-jwt-secret`, `agnes-<customer>-session-secret` (GCP Secret Manager, TF-managed) — auto-generated
+- `agnes-<customer>-jwt-secret`, `agnes-<customer>-session-secret`, `agnes-<customer>-postgres-password` (GCP Secret Manager, TF-managed) — auto-generated, read at every boot
 
 ## Security notes
 
