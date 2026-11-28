@@ -26,7 +26,7 @@ variable "seed_admin_email" {
   description = "Email of the first admin user. The VM creates this admin at startup, without a password; it signs in with Google (see README Step 6)."
   type        = string
   validation {
-    condition     = can(regex("^[A-Za-z0-9._%+-]+@([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}$", trimspace(var.seed_admin_email)))
+    condition     = length(trimspace(var.seed_admin_email)) <= 254 && can(regex("^[A-Za-z0-9_%+-]+(\\.[A-Za-z0-9_%+-]+)*@", trimspace(var.seed_admin_email))) && length(split("@", trimspace(var.seed_admin_email))[0]) <= 64 && can(regex("@([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}$", trimspace(var.seed_admin_email))) && length(split("@", trimspace(var.seed_admin_email))) == 2
     error_message = "seed_admin_email must be a plain email address such as admin@example.com: without a seeded admin the unauthenticated bootstrap endpoint stays open."
   }
   validation {
@@ -72,8 +72,8 @@ variable "prod_instance" {
     error_message = "prod_instance.domain and domain_alias must each be one hostname such as agnes.example.com."
   }
   validation {
-    condition     = try(trimspace(var.prod_instance.domain_alias), "") == "" || lower(try(trimspace(var.prod_instance.domain_alias), "")) != lower(try(trimspace(var.prod_instance.domain), ""))
-    error_message = "prod_instance.domain_alias must differ from prod_instance.domain (case-insensitively)."
+    condition     = try(trimspace(var.prod_instance.domain_alias), "") == "" || (try(trimspace(var.prod_instance.domain), "") != "" && lower(try(trimspace(var.prod_instance.domain_alias), "")) != lower(try(trimspace(var.prod_instance.domain), "")))
+    error_message = "prod_instance.domain_alias needs a prod_instance.domain and must differ from it (case-insensitively)."
   }
   validation {
     condition     = try(var.prod_instance.tls_mode, null) != "caddy" || try(trimspace(var.prod_instance.domain), "") != ""
@@ -112,9 +112,9 @@ variable "dev_instances" {
   validation {
     condition = alltrue([
       for inst in var.dev_instances :
-      try(trimspace(inst.domain_alias), "") == "" || lower(try(trimspace(inst.domain_alias), "")) != lower(try(trimspace(inst.domain), ""))
+      try(trimspace(inst.domain_alias), "") == "" || (try(trimspace(inst.domain), "") != "" && lower(try(trimspace(inst.domain_alias), "")) != lower(try(trimspace(inst.domain), "")))
     ])
-    error_message = "A dev_instances entry's domain_alias must differ from its domain (case-insensitively)."
+    error_message = "A dev_instances entry's domain_alias needs a domain and must differ from it (case-insensitively)."
   }
   validation {
     condition = alltrue([

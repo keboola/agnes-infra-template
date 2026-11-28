@@ -56,9 +56,13 @@ The VM creates the admin `seed_admin_email` at startup without a password, and `
 3. Store the client in Secret Manager and let the VM read it:
 
 ```bash
-# pipe each value from your secret store so it never shows in the terminal or shell history, e.g. with 1Password:
-op read "op://<vault>/<item>/client_id" | gcloud secrets create google-oauth-client-id --data-file=- --replication-policy=automatic --project=<YOUR_GCP_PROJECT_ID>
-op read "op://<vault>/<item>/client_secret" | gcloud secrets create google-oauth-client-secret --data-file=- --replication-policy=automatic --project=<YOUR_GCP_PROJECT_ID>
+gcloud secrets create google-oauth-client-id --replication-policy=automatic --project=<YOUR_GCP_PROJECT_ID>
+gcloud secrets create google-oauth-client-secret --replication-policy=automatic --project=<YOUR_GCP_PROJECT_ID>
+# pipe each value from your secret store so it never shows in the terminal or shell history, e.g. with 1Password;
+# pipefail makes a failed read fail the command instead of adding an empty version (rerun the line to retry)
+set -o pipefail
+op read "op://<vault>/<item>/client_id" | gcloud secrets versions add google-oauth-client-id --data-file=- --project=<YOUR_GCP_PROJECT_ID>
+op read "op://<vault>/<item>/client_secret" | gcloud secrets versions add google-oauth-client-secret --data-file=- --project=<YOUR_GCP_PROJECT_ID>
 ```
 
 ```hcl
