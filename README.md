@@ -52,7 +52,7 @@ echo -n "<YOUR_KEBOOLA_STORAGE_TOKEN>" | gcloud secrets create keboola-storage-t
 The VM creates the admin `seed_admin_email` at startup without a password, and `POST /auth/bootstrap` is locked once that admin exists, so the first admin signs in with Google. Set it up before the first apply, so the first boot already has the client:
 
 1. Plan for HTTPS: pick the hostname and set `prod_instance.domain` with `tls_mode = "caddy"`. Google does not accept a plain-HTTP redirect to a public IP. The A-record comes after the first apply, once `prod_ip` exists (Step 5).
-2. In the Google Cloud console create an OAuth consent screen with user type **Internal** (only your Google Workspace organization can sign in), and an OAuth client of type *Web application* with the redirect URI `https://<domain>/auth/google/callback`.
+2. In the Google Cloud console create an OAuth consent screen with user type **Internal** (only your Google Workspace organization can sign in), and an OAuth client of type *Web application* with the redirect URI `https://<domain>/auth/google/callback`. If the Workspace restricts third-party app access (API controls), a Workspace admin must allow the client first; see [auth-google-oauth-customer-setup.md](https://github.com/keboola/agnes-the-ai-analyst/blob/main/docs/auth-google-oauth-customer-setup.md).
 3. Store the client in Secret Manager and let the VM read it:
 
 ```bash
@@ -77,7 +77,7 @@ Edit `terraform/main.tf`:
 
 Copy `terraform/terraform.tfvars.example` → `terraform/terraform.tfvars`, fill in values.
 
-`prod_instance` and each `dev_instances` entry are passed to the module unchanged (except that a prod `tls_mode` left out becomes `"none"`; `"caddy"` needs a `domain`), so every field of the module's `prod_instance` / `dev_instances` object is available (sizing, `deletion_protection`, `capacity_reservation`, `data_apps_enabled`, `chat_provider`, `llm_vertex`, branding, ...). The module types and validates them; see `variables.tf` of the module at the ref pinned in `terraform/main.tf` (for `infra-v1.53.0`: [`variables.tf`](https://github.com/keboola/agnes-the-ai-analyst/blob/infra-v1.53.0/infra/modules/customer-instance/variables.tf)). A field the pinned module does not know is dropped without an error, so check the spelling. `dispatcher_enabled` and `otel_collector_enabled` also need module-wide inputs (`dispatcher_*`, `otel_collector`) added to the module call in `terraform/main.tf`. All VMs share one service account, so a secret granted for one VM is readable from every VM of the deployment.
+`prod_instance` and each `dev_instances` entry are passed to the module unchanged (except that a prod `tls_mode` left out becomes `"none"`; `"caddy"` needs a `domain`), so every field of the module's `prod_instance` / `dev_instances` object is available (sizing, `deletion_protection`, `capacity_reservation` (turning it off needs `-replace` of the VM in the same apply; read the field's notes in the module first), `data_apps_enabled`, `chat_provider`, `llm_vertex`, branding, ...). The module types and validates them; see `variables.tf` of the module at the ref pinned in `terraform/main.tf` (for `infra-v1.53.0`: [`variables.tf`](https://github.com/keboola/agnes-the-ai-analyst/blob/infra-v1.53.0/infra/modules/customer-instance/variables.tf)). A field the pinned module does not know is dropped without an error, so check the spelling. `dispatcher_enabled` and `otel_collector_enabled` also need module-wide inputs (`dispatcher_*`, `otel_collector`) added to the module call in `terraform/main.tf`. All VMs share one service account, so a secret granted for one VM is readable from every VM of the deployment.
 
 ## Step 4 — Configure GitHub environments
 
@@ -102,11 +102,13 @@ terraform apply
 
 Run the first apply locally: the Actions smoke test probes `prod_url`, which answers only after the DNS A-record of Step 6 exists. Later applies can go through GitHub Actions (after step 4).
 
-Output will show `prod_ip` and `prod_url` (`https://<domain>` when `prod_instance.domain` is set, `http://<prod_ip>:8000` otherwise).
+Output will show `prod_ip` and `prod_url` (`https://<domain>` with `tls_mode = "caddy"`, `http://<prod_ip>:8000` otherwise; a `domain` requires `"caddy"`).
 
 ## Step 6 — First admin sign-in
 
 Point the domain's DNS A-record at `terraform output -raw prod_ip` and wait until `<prod_url>/api/health` answers over HTTPS. Then open `<prod_url>/login` (`terraform output -raw prod_url`) and sign in with Google as `seed_admin_email`. Then, under `/admin/server-config`, set `auth.allowed_domain` to the email domains you own: without it, any Google account the OAuth client accepts can sign in and get an account.
+
+If the login page shows no Google button, the VM read the OAuth secrets as empty at boot: check that both secrets have an enabled version and are listed in `runtime_secrets`, then restart the VM (`gcloud compute instances reset <prod_instance.name> --zone=<zone>`) so the startup script reads them again.
 
 Dev VMs have the same passwordless admin and default to plain HTTP, so they cannot use Google sign-in as they are. To sign in on a dev VM, give it its own `domain` and `tls_mode = "caddy"`, an A-record, and add `https://<dev-domain>/auth/google/callback` to the OAuth client.
 

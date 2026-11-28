@@ -57,12 +57,16 @@ variable "prod_instance" {
     error_message = "prod_instance.tls_mode must be \"none\" or \"caddy\"."
   }
   validation {
-    condition     = try(trimspace(var.prod_instance.domain), "") == "" ? true : can(regex("^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}$", trimspace(var.prod_instance.domain)))
+    condition     = try(trimspace(var.prod_instance.domain), "") == "" ? true : length(trimspace(var.prod_instance.domain)) <= 253 && can(regex("^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}$", trimspace(var.prod_instance.domain)))
     error_message = "prod_instance.domain must be a hostname such as agnes.example.com."
   }
   validation {
     condition     = try(var.prod_instance.tls_mode, null) != "caddy" || try(trimspace(var.prod_instance.domain), "") != ""
     error_message = "prod_instance.tls_mode = \"caddy\" needs a non-empty prod_instance.domain."
+  }
+  validation {
+    condition     = try(trimspace(var.prod_instance.domain), "") == "" || try(var.prod_instance.tls_mode, null) == "caddy"
+    error_message = "prod_instance.domain needs tls_mode = \"caddy\": with \"none\" the VM serves plain HTTP on :8000 only."
   }
 }
 
@@ -84,7 +88,7 @@ variable "dev_instances" {
   validation {
     condition = alltrue([
       for inst in var.dev_instances :
-      try(trimspace(inst.domain), "") == "" ? true : can(regex("^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}$", trimspace(inst.domain)))
+      try(trimspace(inst.domain), "") == "" ? true : length(trimspace(inst.domain)) <= 253 && can(regex("^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}$", trimspace(inst.domain)))
     ])
     error_message = "Each dev_instances entry's domain must be a hostname such as dev.example.com."
   }
@@ -94,6 +98,13 @@ variable "dev_instances" {
       try(inst.tls_mode, null) != "caddy" || try(trimspace(inst.domain), "") != ""
     ])
     error_message = "A dev_instances entry with tls_mode = \"caddy\" needs a non-empty domain."
+  }
+  validation {
+    condition = alltrue([
+      for inst in var.dev_instances :
+      try(trimspace(inst.domain), "") == "" || try(inst.tls_mode, null) == "caddy"
+    ])
+    error_message = "A dev_instances entry with a domain needs tls_mode = \"caddy\": with \"none\" the VM serves plain HTTP on :8000 only."
   }
 }
 

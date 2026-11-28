@@ -76,7 +76,7 @@ output "prod_url" {
     ]))) == 0
     error_message = "runtime_secrets must not list the module-managed agnes-<customer>-jwt-secret, -session-secret or -postgres-password; the module grants them itself."
   }
-  description = "Base URL of the prod instance as Terraform derives it: https://<domain> when prod_instance.domain is set, http://<prod_ip>:8000 otherwise"
+  description = "Base URL of the prod instance: https://<domain> with tls_mode = \"caddy\", http://<prod_ip>:8000 otherwise"
   value       = local.prod_url
 }
 
