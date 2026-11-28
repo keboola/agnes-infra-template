@@ -76,7 +76,7 @@ variable "prod_instance" {
     error_message = "prod_instance.domain_alias needs a prod_instance.domain and must differ from it (case-insensitively)."
   }
   validation {
-    condition     = alltrue([for env_name in values(try(var.prod_instance.runtime_secret_env, {})) : !startswith(upper(env_name), "SEED_ADMIN_")])
+    condition     = alltrue([for env_name in values(try(var.prod_instance.runtime_secret_env, null) == null ? {} : var.prod_instance.runtime_secret_env) : !startswith(upper(env_name), "SEED_ADMIN_")])
     error_message = "prod_instance.runtime_secret_env must not set SEED_ADMIN_* variables: they would override the validated seed_admin_email."
   }
   validation {
@@ -123,7 +123,7 @@ variable "dev_instances" {
   validation {
     condition = alltrue(flatten([
       for inst in var.dev_instances : [
-        for env_name in values(try(inst.runtime_secret_env, {})) : !startswith(upper(env_name), "SEED_ADMIN_")
+        for env_name in values(try(inst.runtime_secret_env, null) == null ? {} : inst.runtime_secret_env) : !startswith(upper(env_name), "SEED_ADMIN_")
       ]
     ]))
     error_message = "A dev_instances entry's runtime_secret_env must not set SEED_ADMIN_* variables: they would override the validated seed_admin_email."
