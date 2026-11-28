@@ -66,7 +66,7 @@ variable "prod_instance" {
   }
   validation {
     condition     = try(trimspace(var.prod_instance.domain), "") == "" || try(var.prod_instance.tls_mode, null) == "caddy"
-    error_message = "prod_instance.domain needs tls_mode = \"caddy\": with \"none\" the VM serves plain HTTP on :8000 only."
+    error_message = "prod_instance.domain needs tls_mode = \"caddy\" in this template (tls_mode = \"none\" with a domain needs corporate certificates on the VM, which this root does not set up)."
   }
 }
 
@@ -104,7 +104,7 @@ variable "dev_instances" {
       for inst in var.dev_instances :
       try(trimspace(inst.domain), "") == "" || try(inst.tls_mode, null) == "caddy"
     ])
-    error_message = "A dev_instances entry with a domain needs tls_mode = \"caddy\": with \"none\" the VM serves plain HTTP on :8000 only."
+    error_message = "A dev_instances entry with a domain needs tls_mode = \"caddy\" in this template (tls_mode = \"none\" with a domain needs corporate certificates on the VM, which this root does not set up)."
   }
 }
 

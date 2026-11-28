@@ -16,13 +16,18 @@ terraform {
 
 locals {
   prod_domain = try(trimspace(var.prod_instance.domain), "")
-  prod_instance = merge(var.prod_instance, {
+  prod_instance = merge(var.prod_instance, local.trimmed_hosts[0], {
     tls_mode = try(var.prod_instance.tls_mode, null) == null ? "none" : var.prod_instance.tls_mode
     domain   = try(var.prod_instance.domain, null) == null ? "" : try(trimspace(var.prod_instance.domain), var.prod_instance.domain)
   })
   dev_instances = [
-    for inst in var.dev_instances :
-    try(inst.domain, null) == null ? inst : merge(inst, { domain = try(trimspace(inst.domain), inst.domain) })
+    for i, inst in var.dev_instances : merge(inst, local.trimmed_hosts[i + 1])
+  ]
+  trimmed_hosts = [
+    for inst in concat([var.prod_instance], var.dev_instances) : {
+      for field in ["domain", "domain_alias"] :
+      field => try(trimspace(inst[field]), inst[field]) if try(inst[field], null) != null
+    }
   ]
   prod_url = (
     local.prod_domain != ""
