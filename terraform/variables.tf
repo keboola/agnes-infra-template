@@ -40,13 +40,13 @@ variable "keboola_stack_url" {
 }
 
 variable "runtime_secrets" {
-  description = "Secret Manager secret names the VM may read. Null (default) = [\"keboola-storage-token\"] when data_source = \"keboola\", otherwise []. A set list replaces the default entirely, so a keboola deployment must keep keboola-storage-token in it. Every listed secret must exist before apply."
+  description = "Secret Manager secret names the VM may read. Null (default) = [\"keboola-storage-token\"] when data_source = \"keboola\", otherwise []. A set list replaces the default entirely, so a keboola deployment must keep keboola-storage-token in it (and so must a deployment moving away from keboola until every VM booted with the keboola startup script is replaced). Every listed secret must exist before apply."
   type        = list(string)
   default     = null
 }
 
 variable "prod_instance" {
-  description = "Prod VM configuration, passed to the module unchanged except that a missing tls_mode becomes \"none\" (the module's own default is \"caddy\", which needs a domain) and surrounding spaces are trimmed from domain. Every field of the module's prod_instance object is accepted and typed by the module (see infra/modules/customer-instance/variables.tf at the pinned ref); fields left out take the module's defaults."
+  description = "Prod VM configuration, passed to the module unchanged except that a missing tls_mode becomes \"none\" (the module's own default is \"caddy\", which needs a domain) and surrounding spaces are trimmed from domain and domain_alias. Every field of the module's prod_instance object is accepted and typed by the module (see infra/modules/customer-instance/variables.tf at the pinned ref); fields left out take the module's defaults."
   type        = any
   default = {
     name      = "agnes-prod"
@@ -57,8 +57,11 @@ variable "prod_instance" {
     error_message = "prod_instance.tls_mode must be \"none\" or \"caddy\"."
   }
   validation {
-    condition     = try(trimspace(var.prod_instance.domain), "") == "" ? true : length(trimspace(var.prod_instance.domain)) <= 253 && can(regex("^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}$", trimspace(var.prod_instance.domain)))
-    error_message = "prod_instance.domain must be a hostname such as agnes.example.com."
+    condition = alltrue([
+      for field in ["domain", "domain_alias"] :
+      try(trimspace(var.prod_instance[field]), "") == "" ? true : length(trimspace(var.prod_instance[field])) <= 253 && can(regex("^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}$", trimspace(var.prod_instance[field])))
+    ])
+    error_message = "prod_instance.domain and domain_alias must each be one hostname such as agnes.example.com."
   }
   validation {
     condition     = try(var.prod_instance.tls_mode, null) != "caddy" || try(trimspace(var.prod_instance.domain), "") != ""
@@ -71,7 +74,7 @@ variable "prod_instance" {
 }
 
 variable "dev_instances" {
-  description = "List of dev VMs, passed to the module unchanged except that surrounding spaces are trimmed from domain. Empty list = no dev VMs. Each entry accepts every field of the module's dev_instances object; fields left out take the module's defaults."
+  description = "List of dev VMs, passed to the module unchanged except that surrounding spaces are trimmed from domain and domain_alias. Empty list = no dev VMs. Each entry accepts every field of the module's dev_instances object; fields left out take the module's defaults."
   type        = any
   default     = []
   validation {
@@ -86,11 +89,13 @@ variable "dev_instances" {
     error_message = "Each dev_instances entry's tls_mode must be \"none\" or \"caddy\"."
   }
   validation {
-    condition = alltrue([
-      for inst in var.dev_instances :
-      try(trimspace(inst.domain), "") == "" ? true : length(trimspace(inst.domain)) <= 253 && can(regex("^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}$", trimspace(inst.domain)))
-    ])
-    error_message = "Each dev_instances entry's domain must be a hostname such as dev.example.com."
+    condition = alltrue(flatten([
+      for inst in var.dev_instances : [
+        for field in ["domain", "domain_alias"] :
+        try(trimspace(inst[field]), "") == "" ? true : length(trimspace(inst[field])) <= 253 && can(regex("^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}$", trimspace(inst[field])))
+      ]
+    ]))
+    error_message = "Each dev_instances entry's domain and domain_alias must each be one hostname such as dev.example.com."
   }
   validation {
     condition = alltrue([

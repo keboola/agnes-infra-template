@@ -56,8 +56,9 @@ The VM creates the admin `seed_admin_email` at startup without a password, and `
 3. Store the client in Secret Manager and let the VM read it:
 
 ```bash
-printf '%s' "<CLIENT_ID>" | gcloud secrets create google-oauth-client-id --data-file=- --replication-policy=automatic --project=<YOUR_GCP_PROJECT_ID>
-printf '%s' "<CLIENT_SECRET>" | gcloud secrets create google-oauth-client-secret --data-file=- --replication-policy=automatic --project=<YOUR_GCP_PROJECT_ID>
+# each command reads the value from stdin: paste it, press Enter, then Ctrl-D (keeps it out of shell history)
+gcloud secrets create google-oauth-client-id --data-file=- --replication-policy=automatic --project=<YOUR_GCP_PROJECT_ID>
+gcloud secrets create google-oauth-client-secret --data-file=- --replication-policy=automatic --project=<YOUR_GCP_PROJECT_ID>
 ```
 
 ```hcl
@@ -77,7 +78,7 @@ Edit `terraform/main.tf`:
 
 Copy `terraform/terraform.tfvars.example` → `terraform/terraform.tfvars`, fill in values.
 
-`prod_instance` and each `dev_instances` entry are passed to the module unchanged (except that a prod `tls_mode` left out becomes `"none"`; `"caddy"` needs a `domain`), so every field of the module's `prod_instance` / `dev_instances` object is available (sizing, `deletion_protection`, `capacity_reservation` (turning it off needs `-replace` of the VM in the same apply, run locally: the Actions apply-dev job forwards only `*agnes-dev*` replace targets; read the field's notes in the module first), `data_apps_enabled`, `chat_provider`, `llm_vertex`, branding, ...). The module types and validates them; see `variables.tf` of the module at the ref pinned in `terraform/main.tf` (for `infra-v1.53.0`: [`variables.tf`](https://github.com/keboola/agnes-the-ai-analyst/blob/infra-v1.53.0/infra/modules/customer-instance/variables.tf)). A field the pinned module does not know is dropped without an error, so check the spelling. `dispatcher_enabled` and `otel_collector_enabled` also need module-wide inputs (`dispatcher_*`, `otel_collector`) added to the module call in `terraform/main.tf`. All VMs share one service account, so a secret granted for one VM is readable from every VM of the deployment.
+`prod_instance` and each `dev_instances` entry are passed to the module unchanged (except that a prod `tls_mode` left out or null becomes `"none"`, `domain` and `domain_alias` are trimmed on every VM, and a domain requires `tls_mode = "caddy"`), so every field of the module's `prod_instance` / `dev_instances` object is available (sizing, `deletion_protection`, `capacity_reservation` (turning it off needs `-replace` of the VM in the same apply, run locally: the Actions apply-dev job forwards only `*agnes-dev*` replace targets; read the field's notes in the module first), `data_apps_enabled`, `chat_provider`, `llm_vertex`, branding, ...). The module types and validates them; see `variables.tf` of the module at the ref pinned in `terraform/main.tf` (for `infra-v1.53.0`: [`variables.tf`](https://github.com/keboola/agnes-the-ai-analyst/blob/infra-v1.53.0/infra/modules/customer-instance/variables.tf)). A field the pinned module does not know is dropped without an error, so check the spelling. `dispatcher_enabled` and `otel_collector_enabled` also need module-wide inputs (`dispatcher_*`, `otel_collector`) added to the module call in `terraform/main.tf`. All VMs share one service account, so a secret granted for one VM is readable from every VM of the deployment.
 
 ## Step 4 — Configure GitHub environments
 
@@ -108,7 +109,7 @@ Output will show `prod_ip` and `prod_url` (`https://<domain>` with `tls_mode = "
 
 Point the domain's DNS A-record at `terraform output -raw prod_ip` and wait until `<prod_url>/api/health` answers over HTTPS. Then open `<prod_url>/login` (`terraform output -raw prod_url`) and sign in with Google as `seed_admin_email`. Then, under `/admin/server-config`, set `auth.allowed_domain` to the email domains you own: without it, any Google account the OAuth client accepts can sign in and get an account.
 
-If the login page shows no Google button, the VM read the OAuth secrets as empty at boot: make sure both secrets are listed in `runtime_secrets` and that apply has run since, and that the newest (`latest`) version of each is enabled and not empty; then restart the VM (`gcloud compute instances reset <prod_instance.name> --zone=<zone> --project=<project>`) so the startup script reads them again.
+If the login page shows no Google button, either the VM read the OAuth secrets as empty at boot, or the instance's auth provider list leaves Google out (see [auth-google-oauth-customer-setup.md](https://github.com/keboola/agnes-the-ai-analyst/blob/main/docs/auth-google-oauth-customer-setup.md)). For empty secrets: make sure both secrets are listed in `runtime_secrets` and that apply has run since, and that the newest (`latest`) version of each is enabled and not empty; then reboot the VM cleanly (`gcloud compute ssh <prod_instance.name> --zone=<zone> --project=<project> --tunnel-through-iap --command="sudo systemctl reboot"`) so the startup script reads them again.
 
 Dev VMs have the same passwordless admin and default to plain HTTP, so they cannot use Google sign-in as they are. To sign in on a dev VM, give it its own `domain` and `tls_mode = "caddy"`, an A-record, and add `https://<dev-domain>/auth/google/callback` to the OAuth client.
 
