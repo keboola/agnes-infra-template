@@ -32,7 +32,7 @@ chmod +x bootstrap-gcp.sh
 This creates:
 - Service Account `agnes-deploy@<project>.iam.gserviceaccount.com` with Terraform-scoped roles
 - GCS bucket `agnes-<project>-tfstate` with versioning
-- Enables required APIs (compute, iam, secretmanager, storage, iamcredentials)
+- Enables required APIs (compute, iam, iamcredentials, secretmanager, cloudresourcemanager, storage, monitoring)
 - **Generates a SA JSON key** — you'll need this in Step 3.
 
 ## Step 2 — Create Keboola token secret (if data_source = keboola)
@@ -54,6 +54,8 @@ Edit `terraform/main.tf`:
 - `backend.prefix` = `<your-customer-name>`
 
 Copy `terraform/terraform.tfvars.example` → `terraform/terraform.tfvars`, fill in values.
+
+`prod_instance` and each `dev_instances` entry are passed to the module unchanged, so every field of the module's `prod_instance` / `dev_instances` object is available (sizing, `deletion_protection`, `capacity_reservation`, `data_apps_enabled`, `chat_provider`, `llm_vertex`, branding, ...). The module types and validates them; see [`variables.tf`](https://github.com/keboola/agnes-the-ai-analyst/blob/main/infra/modules/customer-instance/variables.tf) at the ref pinned in `terraform/main.tf`.
 
 ## Step 4 — Configure GitHub environments
 

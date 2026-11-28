@@ -40,102 +40,19 @@ variable "keboola_stack_url" {
 }
 
 variable "prod_instance" {
-  description = "Prod VM configuration"
-  type = object({
-    name         = string
-    machine_type = optional(string, "e2-small")
-    disk_size_gb = optional(number, 30)
-    data_disk_gb = optional(number, 50)
-    image_tag    = optional(string, "stable")
-    upgrade_mode = optional(string, "auto")
-    tls_mode     = optional(string, "none")
-    domain       = optional(string, "")
-    # Container memory caps (AGNES_APP_MEM_LIMIT / AGNES_SCHEDULER_MEM_LIMIT in
-    # /opt/agnes/.env). Defaults match the compose defaults. Raise on a larger
-    # VM together with the app's per-connection DuckDB budgets, or lower on a
-    # tiny VM so the caps fit under host RAM. Requires module >= infra-v1.11.0.
-    app_mem_limit       = optional(string, "4g")
-    scheduler_mem_limit = optional(string, "2g")
-    # Per-VM branding. The module (customer-instance) carries these fields; the
-    # template's object type must list them too, otherwise terraform SILENTLY
-    # DROPS them from tfvars before they reach the module and the instance
-    # renders unbranded. All optional with empty/null defaults => no branding,
-    # byte-identical to before. Requires a module ref that includes branding.
-    theme       = optional(string, "")
-    logo_svg    = optional(string, "")
-    brand       = optional(string, "")
-    brand_short = optional(string, "")
-    subtitle    = optional(string, "")
-    copyright   = optional(string, "")
-    theme_colors = optional(object({
-      primary        = optional(string)
-      primary_dark   = optional(string)
-      primary_light  = optional(string)
-      background     = optional(string)
-      surface        = optional(string)
-      border         = optional(string)
-      text_primary   = optional(string)
-      text_secondary = optional(string)
-      success        = optional(string)
-      warning        = optional(string)
-      error          = optional(string)
-      font_primary   = optional(string)
-      font_url       = optional(string)
-      radius         = optional(string)
-    }), {})
-    custom_scripts = optional(list(object({
-      name      = string
-      enabled   = bool
-      placement = string
-      html      = string
-    })), [])
-  })
+  description = "Prod VM configuration, passed to the module unchanged. Every field of the module's prod_instance object is accepted and typed by the module (see infra/modules/customer-instance/variables.tf at the pinned ref); fields left out take the module's defaults."
+  type        = any
   default = {
     name      = "agnes-prod"
     image_tag = "stable"
+    tls_mode  = "none"
   }
 }
 
 variable "dev_instances" {
-  description = "List of dev VMs. Empty list = no dev VMs. Each entry can pin its own image_tag (e.g. :dev for floating, :dev-feature-xyz for a specific branch)."
-  type = list(object({
-    name         = string
-    machine_type = optional(string, "e2-small")
-    image_tag    = optional(string, "dev")
-    # See prod_instance; same defaults. Requires module >= infra-v1.11.0.
-    app_mem_limit       = optional(string, "4g")
-    scheduler_mem_limit = optional(string, "2g")
-    # Per-VM branding — mirror of prod_instance (see the note there).
-    theme       = optional(string, "")
-    logo_svg    = optional(string, "")
-    brand       = optional(string, "")
-    brand_short = optional(string, "")
-    subtitle    = optional(string, "")
-    copyright   = optional(string, "")
-    theme_colors = optional(object({
-      primary        = optional(string)
-      primary_dark   = optional(string)
-      primary_light  = optional(string)
-      background     = optional(string)
-      surface        = optional(string)
-      border         = optional(string)
-      text_primary   = optional(string)
-      text_secondary = optional(string)
-      success        = optional(string)
-      warning        = optional(string)
-      error          = optional(string)
-      font_primary   = optional(string)
-      font_url       = optional(string)
-      radius         = optional(string)
-    }), {})
-    custom_scripts = optional(list(object({
-      name      = string
-      enabled   = bool
-      placement = string
-      html      = string
-    })), [])
-  }))
-  default = []
+  description = "List of dev VMs, passed to the module unchanged. Empty list = no dev VMs. Each entry accepts every field of the module's dev_instances object; fields left out take the module's defaults."
+  type        = any
+  default     = []
 }
 
 variable "alert_webhook_url" {
