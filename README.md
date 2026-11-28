@@ -40,6 +40,8 @@ This creates:
 
 ## Step 2 — Create secrets
 
+Copy `terraform/terraform.tfvars.example` → `terraform/terraform.tfvars` now; the settings below go into it.
+
 ### Keboola token (if data_source = keboola)
 
 ```bash
@@ -83,7 +85,7 @@ Edit `terraform/main.tf`:
 - `backend.bucket` = `agnes-<your-project>-tfstate`
 - `backend.prefix` = `<your-customer-name>`
 
-Copy `terraform/terraform.tfvars.example` → `terraform/terraform.tfvars`, fill in values.
+Fill in the remaining values in `terraform/terraform.tfvars` (created in Step 2).
 
 `prod_instance` and each `dev_instances` entry are passed to the module unchanged (except that a prod `tls_mode` left out or null becomes `"none"`, `domain` and `domain_alias` are trimmed on every VM, and a domain requires `tls_mode = "caddy"`), so every field of the module's `prod_instance` / `dev_instances` object is available (sizing, `deletion_protection`, `capacity_reservation` (set it when the VM is first created; turning it on or off on a running VM replaces the VM, so follow the capacity-guard procedure in [DEPLOYMENT.md](https://github.com/keboola/agnes-the-ai-analyst/blob/main/docs/DEPLOYMENT.md) and run that apply locally, since the Actions apply-dev job forwards only `*agnes-dev*` replace targets), `data_apps_enabled`, `chat_provider`, `llm_vertex`, branding, ...). The module types and validates them; see `variables.tf` of the module at the ref pinned in `terraform/main.tf` (for `infra-v1.53.0`: [`variables.tf`](https://github.com/keboola/agnes-the-ai-analyst/blob/infra-v1.53.0/infra/modules/customer-instance/variables.tf)). A field the pinned module does not know is dropped without an error, so check the spelling. `dispatcher_enabled` and `otel_collector_enabled` also need module-wide inputs (`dispatcher_*`, `otel_collector`) added to the module call in `terraform/main.tf`. All VMs share one service account, so a secret granted for one VM is readable from every VM of the deployment.
 
@@ -120,7 +122,7 @@ Point the domain's DNS A-record at `terraform output -raw prod_ip` and wait unti
 
 If the login page shows no Google button, either the VM read the OAuth secrets as empty at boot, or the instance's auth provider list leaves Google out (see [auth-google-oauth-customer-setup.md](https://github.com/keboola/agnes-the-ai-analyst/blob/main/docs/auth-google-oauth-customer-setup.md)). For empty secrets: make sure both secrets are listed in `runtime_secrets` and that apply has run since, and that the newest (`latest`) version of each is enabled and not empty; then reboot the VM cleanly; this needs the IAP API (`gcloud services enable iap.googleapis.com`) and your own IAP tunnel and OS Login sudo access (`gcloud compute ssh <prod_instance.name> --zone=<zone> --project=<project> --tunnel-through-iap --command="sudo systemctl reboot"`) so the startup script reads them again.
 
-Dev VMs have the same passwordless admin and default to plain HTTP, so they cannot use Google sign-in as they are. A dev VM set up for sign-in in Step 2 needs its A-record (`terraform output -json instance_ips`) and `auth.allowed_domain` on that instance too. A VM keeps the startup script it was created with, so an existing plain-HTTP dev VM switched to Caddy must be replaced before its HTTPS callback works: set `deletion_protection = false` first if it is on, then replace it with the capacity-guard procedure in [DEPLOYMENT.md](https://github.com/keboola/agnes-the-ai-analyst/blob/main/docs/DEPLOYMENT.md) (replace address `module.agnes.google_compute_instance.vm["<dev-name>"]`).
+Dev VMs have the same passwordless admin and default to plain HTTP, so they cannot use Google sign-in as they are. A dev VM set up for sign-in in Step 2 needs its A-record (`terraform output -json instance_ips`) and `auth.allowed_domain` on that instance too. A VM keeps the startup script it was created with, so an existing plain-HTTP dev VM switched to Caddy must be replaced before its HTTPS callback works. If it has `deletion_protection = true`, first apply only `deletion_protection = false` (keep its current `tls_mode` and `domain`, so it stays reachable). Then set `domain` and `tls_mode = "caddy"` and replace it with the capacity-guard procedure in [DEPLOYMENT.md](https://github.com/keboola/agnes-the-ai-analyst/blob/main/docs/DEPLOYMENT.md) (replace address `module.agnes.google_compute_instance.vm["<dev-name>"]`), and finally apply `deletion_protection = true` again.
 
 ## Finding your instance URLs and IPs
 
