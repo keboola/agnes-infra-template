@@ -9,6 +9,7 @@ keboola_stack_url = "https://connection.keboola.com/"
 
 # runtime_secrets (optional) — Secret Manager secrets the VM may read.
 # Default is ["keboola-storage-token"] when data_source = "keboola", [] otherwise.
+# A set list replaces the default: a keboola deployment must keep keboola-storage-token.
 # Every listed secret must exist in Secret Manager before apply.
 # runtime_secrets = ["keboola-storage-token", "my-extra-secret"]
 

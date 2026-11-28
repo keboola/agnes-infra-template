@@ -18,9 +18,10 @@ locals {
   prod_instance = merge(var.prod_instance, {
     tls_mode = coalesce(try(var.prod_instance.tls_mode, null), "none")
   })
+  prod_domain = try(trimspace(local.prod_instance.domain), "")
   prod_url = (
-    local.prod_instance.tls_mode == "caddy" && try(local.prod_instance.domain, "") != ""
-    ? "https://${local.prod_instance.domain}"
+    local.prod_domain != ""
+    ? "https://${local.prod_domain}"
     : "http://${module.agnes.prod_ip}:8000"
   )
   runtime_secrets = var.runtime_secrets != null ? var.runtime_secrets : (
@@ -48,6 +49,9 @@ module "agnes" {
   dev_instances     = var.dev_instances
   runtime_secrets   = local.runtime_secrets
 
+  enable_seed_password = var.enable_seed_password
+  seed_admin_password  = var.seed_admin_password
+
   # Watchdog + DB-backup alerting (module >= infra-v1.14.0). Empty = the
   # watchdog still runs, alerts stay in journald + /var/log/agnes-watchdog.log
   # on the VM. Set to a Slack / Google Chat incoming-webhook URL to get paged.
@@ -55,7 +59,7 @@ module "agnes" {
 }
 
 output "prod_ip" {
-  description = "External IP of prod VM. UI at http://<ip>:8000"
+  description = "External IP of the prod VM; open the UI at prod_url"
   value       = module.agnes.prod_ip
 }
 
@@ -67,6 +71,11 @@ output "prod_url" {
 output "instance_ips" {
   description = "Map of all instance names to their external IPs"
   value       = module.agnes.instance_ips
+}
+
+output "backup_policy_id" {
+  description = "Daily snapshot policy attached to the data disks"
+  value       = module.agnes.backup_policy_id
 }
 
 output "jwt_secret_name" {

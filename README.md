@@ -57,7 +57,7 @@ Edit `terraform/main.tf`:
 
 Copy `terraform/terraform.tfvars.example` → `terraform/terraform.tfvars`, fill in values.
 
-`prod_instance` and each `dev_instances` entry are passed to the module unchanged, so every field of the module's `prod_instance` / `dev_instances` object is available (sizing, `deletion_protection`, `capacity_reservation`, `data_apps_enabled`, `chat_provider`, `llm_vertex`, branding, ...). The module types and validates them; see `variables.tf` of the module at the ref pinned in `terraform/main.tf` (for `infra-v1.53.0`: [`variables.tf`](https://github.com/keboola/agnes-the-ai-analyst/blob/infra-v1.53.0/infra/modules/customer-instance/variables.tf)). A field the pinned module does not know is dropped without an error, so check the spelling. `dispatcher_enabled` and `otel_collector_enabled` also need module-wide inputs (`dispatcher_*`, `otel_collector`) added to the module call in `terraform/main.tf`. All VMs share one service account, so a secret granted for one VM is readable from every VM of the deployment.
+`prod_instance` and each `dev_instances` entry are passed to the module unchanged (except that a prod `tls_mode` left out becomes `"none"`; `"caddy"` needs a `domain`), so every field of the module's `prod_instance` / `dev_instances` object is available (sizing, `deletion_protection`, `capacity_reservation`, `data_apps_enabled`, `chat_provider`, `llm_vertex`, branding, ...). The module types and validates them; see `variables.tf` of the module at the ref pinned in `terraform/main.tf` (for `infra-v1.53.0`: [`variables.tf`](https://github.com/keboola/agnes-the-ai-analyst/blob/infra-v1.53.0/infra/modules/customer-instance/variables.tf)). A field the pinned module does not know is dropped without an error, so check the spelling. `dispatcher_enabled` and `otel_collector_enabled` also need module-wide inputs (`dispatcher_*`, `otel_collector`) added to the module call in `terraform/main.tf`. All VMs share one service account, so a secret granted for one VM is readable from every VM of the deployment.
 
 ## Step 4 — Configure GitHub environments
 
@@ -82,18 +82,20 @@ terraform apply
 
 Or push the tfvars to main and let GitHub Actions do it (after step 4).
 
-Output will show `prod_ip` and `prod_url` (`https://<domain>` with `tls_mode = "caddy"`, `http://<prod_ip>:8000` otherwise).
+Output will show `prod_ip` and `prod_url` (`https://<domain>` when `prod_instance.domain` is set, `http://<prod_ip>:8000` otherwise).
 
-## Step 6 — Bootstrap admin user
+## Step 6 — First admin sign-in
+
+The VM creates the admin `seed_admin_email` at first boot. It has no password, and `POST /auth/bootstrap` stays locked because an admin already exists. Sign in as that admin one of two ways:
+
+- **Google sign-in** (needs HTTPS, so `tls_mode = "caddy"` and a `domain` whose A-record points at `prod_ip`): create the OAuth client secrets `google-oauth-client-id` and `google-oauth-client-secret` in Secret Manager before the first apply and add both to `runtime_secrets` (with `keboola-storage-token` for a Keboola deployment) so the VM may read them, then open `<prod_url>/login` and sign in with Google as `seed_admin_email`.
+- **Password**: set `enable_seed_password = true` and pass the password as `TF_VAR_seed_admin_password` (it is stored in Terraform state). Without a domain the instance speaks plain HTTP, so do not send the password across the internet; reach it through an IAP tunnel instead:
 
 ```bash
-PROD_URL=$(terraform output -raw prod_url)
-curl -X POST "$PROD_URL/auth/bootstrap" \
-    -H "Content-Type: application/json" \
-    -d '{"email": "you@example.com", "password": "YOUR_STRONG_PASSWORD"}'
+gcloud compute ssh agnes-prod --zone=<zone> --project=<project> --tunnel-through-iap -- -L 8000:localhost:8000
 ```
 
-Then open `<prod_url>/login` and sign in.
+Then open `http://localhost:8000/login`.
 
 ## Finding your instance URLs and IPs
 

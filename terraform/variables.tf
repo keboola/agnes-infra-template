@@ -40,7 +40,7 @@ variable "keboola_stack_url" {
 }
 
 variable "runtime_secrets" {
-  description = "Secret Manager secret names the VM may read. Null (default) = [\"keboola-storage-token\"] when data_source = \"keboola\", otherwise []. Every listed secret must exist before apply."
+  description = "Secret Manager secret names the VM may read. Null (default) = [\"keboola-storage-token\"] when data_source = \"keboola\", otherwise []. A set list replaces the default entirely, so a keboola deployment must keep keboola-storage-token in it. Every listed secret must exist before apply."
   type        = list(string)
   default     = null
 }
@@ -52,12 +52,29 @@ variable "prod_instance" {
     name      = "agnes-prod"
     image_tag = "stable"
   }
+  validation {
+    condition     = try(var.prod_instance.tls_mode, null) != "caddy" || try(trimspace(var.prod_instance.domain), "") != ""
+    error_message = "prod_instance.tls_mode = \"caddy\" needs a non-empty prod_instance.domain."
+  }
 }
 
 variable "dev_instances" {
   description = "List of dev VMs, passed to the module unchanged. Empty list = no dev VMs. Each entry accepts every field of the module's dev_instances object; fields left out take the module's defaults."
   type        = any
   default     = []
+}
+
+variable "enable_seed_password" {
+  description = "Give the seed admin the password in seed_admin_password at first boot, so they can sign in without Google OAuth. The password is stored in Terraform state."
+  type        = bool
+  default     = false
+}
+
+variable "seed_admin_password" {
+  description = "Password for seed_admin_email, used only when enable_seed_password = true. Supply it via TF_VAR_seed_admin_password, never in a committed file."
+  type        = string
+  default     = ""
+  sensitive   = true
 }
 
 variable "alert_webhook_url" {
