@@ -46,11 +46,15 @@ variable "runtime_secrets" {
 }
 
 variable "prod_instance" {
-  description = "Prod VM configuration, passed to the module unchanged except that a missing tls_mode becomes \"none\" (the module's own default is \"caddy\", which needs a domain). Every field of the module's prod_instance object is accepted and typed by the module (see infra/modules/customer-instance/variables.tf at the pinned ref); fields left out take the module's defaults."
+  description = "Prod VM configuration, passed to the module unchanged except that a missing tls_mode becomes \"none\" (the module's own default is \"caddy\", which needs a domain) and surrounding spaces are trimmed from domain. Every field of the module's prod_instance object is accepted and typed by the module (see infra/modules/customer-instance/variables.tf at the pinned ref); fields left out take the module's defaults."
   type        = any
   default = {
     name      = "agnes-prod"
     image_tag = "stable"
+  }
+  validation {
+    condition     = contains(["none", "caddy"], coalesce(try(var.prod_instance.tls_mode, null), "none"))
+    error_message = "prod_instance.tls_mode must be \"none\" or \"caddy\"."
   }
   validation {
     condition     = try(var.prod_instance.tls_mode, null) != "caddy" || try(trimspace(var.prod_instance.domain), "") != ""
@@ -59,9 +63,16 @@ variable "prod_instance" {
 }
 
 variable "dev_instances" {
-  description = "List of dev VMs, passed to the module unchanged. Empty list = no dev VMs. Each entry accepts every field of the module's dev_instances object; fields left out take the module's defaults."
+  description = "List of dev VMs, passed to the module unchanged except that surrounding spaces are trimmed from domain. Empty list = no dev VMs. Each entry accepts every field of the module's dev_instances object; fields left out take the module's defaults."
   type        = any
   default     = []
+  validation {
+    condition = alltrue([
+      for inst in var.dev_instances :
+      contains(["none", "caddy"], coalesce(try(inst.tls_mode, null), "none"))
+    ])
+    error_message = "Each dev_instances entry's tls_mode must be \"none\" or \"caddy\"."
+  }
   validation {
     condition = alltrue([
       for inst in var.dev_instances :

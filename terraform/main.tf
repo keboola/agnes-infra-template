@@ -18,8 +18,12 @@ locals {
   prod_domain = try(trimspace(var.prod_instance.domain), "")
   prod_instance = merge(var.prod_instance, {
     tls_mode = coalesce(try(var.prod_instance.tls_mode, null), "none")
-    domain   = local.prod_domain
+    domain   = try(var.prod_instance.domain, null) == null ? "" : try(trimspace(var.prod_instance.domain), var.prod_instance.domain)
   })
+  dev_instances = [
+    for inst in var.dev_instances :
+    try(inst.domain, null) == null ? inst : merge(inst, { domain = try(trimspace(inst.domain), inst.domain) })
+  ]
   prod_url = (
     local.prod_domain != ""
     ? "https://${local.prod_domain}"
@@ -47,7 +51,7 @@ module "agnes" {
   data_source       = var.data_source
   keboola_stack_url = var.keboola_stack_url
   prod_instance     = local.prod_instance
-  dev_instances     = var.dev_instances
+  dev_instances     = local.dev_instances
   runtime_secrets   = local.runtime_secrets
 
   # Watchdog + DB-backup alerting (module >= infra-v1.14.0). Empty = the
@@ -62,6 +66,10 @@ output "prod_ip" {
 }
 
 output "prod_url" {
+  precondition {
+    condition     = var.data_source != "keboola" || contains(local.runtime_secrets, "keboola-storage-token")
+    error_message = "data_source = \"keboola\" needs keboola-storage-token in runtime_secrets: the VM reads it at every boot."
+  }
   description = "Base URL of the prod instance as Terraform derives it: https://<domain> when prod_instance.domain is set, http://<prod_ip>:8000 otherwise"
   value       = local.prod_url
 }

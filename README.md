@@ -18,6 +18,7 @@ Then follow the steps below.
 - **`gcloud` CLI** authenticated as Owner of that project
 - **`terraform`** ≥ 1.5
 - **GitHub account** (for private repo + Actions)
+- A **Google Workspace organization** behind the project (the first admin signs in with an Internal Google OAuth client), and `seed_admin_email` set to a user's primary email in it
 - The project's **`default` VPC network** with a subnet in the chosen region (the module attaches VMs and firewall rules to `default`)
 - **Cloud Logging API** enabled (on by default in new projects; the VMs ship container logs to Cloud Logging)
 
@@ -48,7 +49,7 @@ echo -n "<YOUR_KEBOOLA_STORAGE_TOKEN>" | gcloud secrets create keboola-storage-t
 
 The VM creates the admin `seed_admin_email` at startup without a password, and `POST /auth/bootstrap` is locked once that admin exists, so the first admin signs in with Google. Set it up before the first apply, so the first boot already has the client:
 
-1. Plan for HTTPS: `prod_instance.domain` set, with `tls_mode = "caddy"` and a DNS A-record pointing the domain at the prod static IP (or corporate certificates on the VM). Google does not accept a plain-HTTP redirect to a public IP.
+1. Plan for HTTPS: pick the hostname and set `prod_instance.domain` with `tls_mode = "caddy"` (or `tls_mode = "none"` plus corporate certificates on the VM). Google does not accept a plain-HTTP redirect to a public IP. The A-record comes after the first apply, once `prod_ip` exists (Step 5).
 2. In the Google Cloud console create an OAuth consent screen with user type **Internal** (only your Google Workspace organization can sign in), and an OAuth client of type *Web application* with the redirect URI `https://<domain>/auth/google/callback`.
 3. Store the client in Secret Manager and let the VM read it:
 
@@ -65,7 +66,7 @@ runtime_secrets = ["keboola-storage-token", "google-oauth-client-id", "google-oa
 
 ```bash
 gh secret set GCP_SA_KEY < path/to/agnes-deploy-<project>-key.json
-rm path/to/agnes-deploy-<project>-key.json   # ⚠ NEVER COMMIT
+rm path/to/agnes-deploy-<project>-key.json   # ⚠ NEVER COMMIT; local runs use your own gcloud login (Step 5)
 ```
 
 Edit `terraform/main.tf`:
@@ -91,7 +92,7 @@ Go to: Settings → Environments → New environment.
 
 ```bash
 cd terraform
-export GOOGLE_APPLICATION_CREDENTIALS=path/to/agnes-deploy-key.json
+gcloud auth application-default login
 terraform init
 terraform plan
 terraform apply
@@ -103,7 +104,9 @@ Output will show `prod_ip` and `prod_url` (`https://<domain>` when `prod_instanc
 
 ## Step 6 — First admin sign-in
 
-Open `<prod_url>/login` (`terraform output -raw prod_url`) and sign in with Google as `seed_admin_email`. Then, under `/admin/server-config`, set `auth.allowed_domain` to the email domains you own: without it, any Google account the OAuth client accepts can sign in and get an account.
+Point the domain's DNS A-record at `terraform output -raw prod_ip` and wait until `<prod_url>/api/health` answers over HTTPS. Then open `<prod_url>/login` (`terraform output -raw prod_url`) and sign in with Google as `seed_admin_email`. Then, under `/admin/server-config`, set `auth.allowed_domain` to the email domains you own: without it, any Google account the OAuth client accepts can sign in and get an account.
+
+Dev VMs have the same passwordless admin and default to plain HTTP, so they cannot use Google sign-in as they are. To sign in on a dev VM, give it its own `domain` and `tls_mode = "caddy"`, an A-record, and add `https://<dev-domain>/auth/google/callback` to the OAuth client.
 
 ## Finding your instance URLs and IPs
 
@@ -111,7 +114,7 @@ Terraform is the source of truth. Do **not** hardcode IPs anywhere — they pers
 
 ```bash
 cd terraform
-export GOOGLE_APPLICATION_CREDENTIALS=path/to/agnes-deploy-key.json
+gcloud auth application-default login
 
 # Single prod IP
 terraform output -raw prod_ip
@@ -250,7 +253,8 @@ The Mustache-style template Agnes renders into the one-page **install prompt** a
 
 - `GCP_SA_KEY` (GitHub secret) — SA JSON key with Terraform-scoped roles
 - `keboola-storage-token` (GCP Secret Manager, manual create) — only if `data_source = keboola`
-- `agnes-<customer>-jwt-secret` (GCP Secret Manager, TF-managed) — auto-generated
+- `google-oauth-client-id`, `google-oauth-client-secret` (GCP Secret Manager, manual create, listed in `runtime_secrets`) — Google sign-in, needed for the first admin
+- `agnes-<customer>-jwt-secret`, `agnes-<customer>-session-secret` (GCP Secret Manager, TF-managed) — auto-generated
 
 ## Security notes
 
